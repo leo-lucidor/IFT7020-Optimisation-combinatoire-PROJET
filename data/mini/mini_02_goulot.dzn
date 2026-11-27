@@ -1,0 +1,30 @@
+% Mini-instance 2 : goulot d'étranglement.
+% 20 personnes en (1,1), abri en (1,5), feu jamais atteint dans l'horizon.
+% Capacité d'arc 5 personnes par pas : il faut étaler les départs et utiliser
+% les deux rangées. Solution attendue : 20 sauvés, makespan 6 pas (voir SOLUTIONS.md).
+
+% --- Grid ---
+rows = 2;
+cols = 5;
+
+% --- Population per cell (people living in each cell) ---
+population = [|
+  20,  0,  0,  0,  0 |
+   0,  0,  0,  0,  0 |];
+
+% --- Shelters ---
+n_shelters = 1;
+shelter_row      = [1];
+shelter_col      = [5];
+shelter_capacity = [100];
+
+% --- Fire arrival time per cell (minutes) ---
+% Feu jamais atteint dans l'horizon : horizon + 1
+fire_arrival = [|
+  13, 13, 13, 13, 13 |
+  13, 13, 13, 13, 13 |];
+
+% --- Evacuation parameters ---
+alert_delay      = 0;    % minutes before people can start moving
+travel_time_step = 1;    % minutes to move one cell (4-neighbour)
+horizon          = 12;   % planning horizon (minutes)

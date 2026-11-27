@@ -1,0 +1,28 @@
+% Mini-instance 3 : cellule piégée, abri trop petit, marge, alerte et pas de 4 min.
+% Feu parti de (1,1) à t = 0, 10 min par case. Abri unique en (2,5), capacité 25.
+% Solution attendue : 25 sauvés sur 37, makespan 4 pas = 21 min (voir SOLUTIONS.md).
+
+% --- Grid ---
+rows = 2;
+cols = 5;
+
+% --- Population per cell (people living in each cell) ---
+population = [|
+   6,  0, 12,  0,  0 |
+   0, 15,  0,  4,  0 |];
+
+% --- Shelters ---
+n_shelters = 1;
+shelter_row      = [2];
+shelter_col      = [5];
+shelter_capacity = [25];
+
+% --- Fire arrival time per cell (minutes) ---
+fire_arrival = [|
+   0, 10, 20, 30, 40 |
+  10, 20, 30, 40, 50 |];
+
+% --- Evacuation parameters ---
+alert_delay      = 5;    % minutes before people can start moving
+travel_time_step = 4;    % minutes to move one cell (4-neighbour)
+horizon          = 60;   % planning horizon (minutes)

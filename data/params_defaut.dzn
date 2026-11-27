@@ -1,0 +1,5 @@
+% Paramètres d'évacuation absents du format commun (à officialiser en équipe).
+% À passer à MiniZinc en plus de l'instance :
+%   minizinc <modele>.mzn <instance>.dzn data/params_defaut.dzn
+safety_margin = 4;    % minutes de marge avant l'arrivée du feu
+arc_capacity  = 20;   % personnes par pas de temps sur un arc orienté
