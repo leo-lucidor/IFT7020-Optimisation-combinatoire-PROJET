@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Test de bout en bout de la phase 1 : générateur (L1) -> modèles A et B -> contrôle.
 
-    python scripts/test_bout_en_bout.py chemin/vers/wildFireGrid.mzn --temps 30
+    python scripts/test_bout_en_bout.py models/wildFireGrid.mzn --temps 30
+    python scripts/test_bout_en_bout.py wildFireGrid_corrige.mzn --scenario scenario_defaut.dzn
 
 Étapes, pour chaque scénario (vent x vitesse) :
-1. lance le générateur de Samuel (wildFireGrid.mzn, Drive « projets Minizinc ») et garde
+1. lance le générateur de Samuel (models/wildFireGrid.mzn ou sa version corrigée) et garde
    le dernier bloc de solution ;
 2. vérifie que le .dzn produit contient tous les champs du format commun
    (models/data.dzn) et signale ceux qui manquent ;
@@ -39,20 +40,31 @@ CHAMPS_FORMAT = ["rows", "cols", "population", "n_shelters", "shelter_row", "she
                  "horizon"]
 
 
-def generer(mzn, vent, vitesse, solveur="chuffed"):
-    """Lance le générateur et renvoie le texte .dzn du dernier bloc de solution."""
+def generer(mzn, vent, vitesse, scenario=None, solveur="chuffed"):
+    """Lance le générateur et renvoie le texte .dzn du dernier bloc de solution.
+
+    Si le modèle donne une valeur par défaut à `wind` ou `speed_idx` (version d'origine
+    de Samuel), on la retire dans une copie temporaire pour pouvoir passer -D sans
+    « multiple assignment ». La version corrigée n'en a pas besoin.
+    """
     with open(mzn, encoding="utf-8") as f:
         src = f.read()
-    src = re.sub(r"^WIND: wind = \w+;", "WIND: wind;", src, flags=re.M)
-    src = re.sub(r"^int: speed_idx = \d+;", "int: speed_idx;", src, flags=re.M)
-    with tempfile.NamedTemporaryFile("w", suffix=".mzn", delete=False) as tmp:
-        tmp.write(src)
+    patch = re.sub(r"^WIND: wind = \w+;", "WIND: wind;", src, flags=re.M)
+    patch = re.sub(r"^int: speed_idx = \d+;", "int: speed_idx;", patch, flags=re.M)
+    tmp = None
+    if patch != src:
+        with tempfile.NamedTemporaryFile("w", suffix=".mzn", delete=False) as t:
+            t.write(patch)
+        tmp = mzn = t.name
+    cmd = ["minizinc", "--solver", solveur, mzn]
+    if scenario:
+        cmd.append(scenario)
+    cmd += ["-D", f"wind={vent}; speed_idx={vitesse};"]
     try:
-        p = subprocess.run(["minizinc", "--solver", solveur, tmp.name,
-                            "-D", f"wind={vent}; speed_idx={vitesse};"],
-                           capture_output=True, text=True, timeout=600)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
     finally:
-        os.unlink(tmp.name)
+        if tmp:
+            os.unlink(tmp)
     if p.returncode != 0:
         raise RuntimeError(p.stderr)
     blocs = [b for b in p.stdout.split("----------") if "rows" in b]
@@ -63,6 +75,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("generateur")
+    ap.add_argument("--scenario", default=None,
+                    help=".dzn de scénario pour le générateur corrigé (N, T, alert_delay...)")
     ap.add_argument("--vents", default="NW,W,S")
     ap.add_argument("--vitesses", default="1,2,3,4")
     ap.add_argument("--alert-delay", type=int, default=60, help="minutes (valeur de test)")
@@ -81,7 +95,7 @@ def main(argv=None):
     for vent in a.vents.split(","):
         for vit in a.vitesses.split(","):
             nom = f"zhou_{vent}_v{vit}"
-            brut = generer(a.generateur, vent, vit)
+            brut = generer(a.generateur, vent, vit, a.scenario)
             champs = set(re.findall(r"^(\w+)\s*=", re.sub(r"%[^\n]*", "", brut), flags=re.M))
             manquants = [c for c in CHAMPS_FORMAT if c not in champs]
             ajout = ""
