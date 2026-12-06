@@ -29,8 +29,8 @@ UC = 60;            % colonne du centre urbain
 PEAK = 600;         % population max d'un bloc au centre
 SLOPE = 25;         % decroissance par bloc de distance (Manhattan)
 
-% blocs par côté de cellule (pour grilles fines ou frossières)
-k = 9;
+% blocs par côté de cellule (grille fine ou grossière) : NE PAS l'assigner ici,
+% le passer avec -D "k=9;" (sinon « multiple assignment »)
 
 % ---------- Abris ----------
 NS = 3;             % nombre d'abris
