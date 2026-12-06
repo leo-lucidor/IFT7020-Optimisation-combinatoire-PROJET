@@ -36,28 +36,44 @@ MARGE = 4          # même valeur que data/params_defaut.dzn
 PAQUETS_CIBLE = 40  # arc_capacity = population / 40, pour garder B à ~40-100 paquets
 CHAMPS = ["rows", "cols", "population", "n_shelters", "shelter_row", "shelter_col",
           "shelter_capacity", "fire_arrival", "alert_delay", "travel_time_step", "horizon"]
-SCENARIOS = [("NW", 1), ("NW", 2), ("W", 2), ("S", 3)]
+# GEN_D : liste de valeurs -D séparées par « | » (ex. "k=9;|k=6;" pour models/grid/model.mzn).
+# Par défaut : vent x vitesse, comme l'en-tête de l'ancien wildFireGrid.mzn.
+GEN_D = os.environ.get("GEN_D")
+SCENARIOS = (GEN_D.split("|") if GEN_D else
+             [f"wind={v}; speed_idx={s};" for v, s in [("NW", 1), ("NW", 2), ("W", 2), ("S", 3)]])
 
 pytestmark = pytest.mark.skipif(shutil.which("minizinc") is None, reason="MiniZinc absent")
 
 
-def lancer(vent, vitesse):
+def lancer(defs):
     cmd = ["minizinc", "--solver", "chuffed", GENERATEUR]
     if SCENARIO:
         cmd.append(SCENARIO)
-    cmd += ["-D", f"wind={vent}; speed_idx={vitesse};"]
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    cmd += ["-D", defs]
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=600)
 
 
-@pytest.fixture(scope="module", params=SCENARIOS, ids=lambda s: f"{s[0]}_v{s[1]}")
+def _id(defs):
+    return re.sub(r"\W+", "_", defs).strip("_")
+
+
+@pytest.fixture(scope="module", params=SCENARIOS, ids=_id)
 def instance(request, tmp_path_factory):
-    vent, vitesse = request.param
-    p = lancer(vent, vitesse)
+    p = lancer(request.param)
     assert p.returncode == 0, f"le générateur ne se lance pas avec -D : {p.stderr.strip()[:300]}"
     bloc = [b for b in p.stdout.split("----------") if "rows" in b][-1]
-    chemin = tmp_path_factory.mktemp("gen") / f"{vent}_v{vitesse}.dzn"
+    chemin = tmp_path_factory.mktemp("gen") / f"{_id(request.param)}.dzn"
     chemin.write_text(bloc, encoding="utf-8")
     return str(chemin)
+
+
+def test_dzn_valide(instance):
+    """Le .dzn doit être lisible par MiniZinc avec les modèles (syntaxe, pas de champ inconnu)."""
+    mzn = os.path.join(RACINE, "models", "formulation_A", "flot_etendu.mzn")
+    params = os.path.join(RACINE, "data", "params_defaut.dzn")
+    p = subprocess.run(["minizinc", "--instance-check-only", mzn, instance, params],
+                       capture_output=True, text=True, timeout=120)
+    assert p.returncode == 0, f"MiniZinc refuse l'instance : {p.stderr.strip()[:300]}"
 
 
 def test_champs_du_format(instance):
