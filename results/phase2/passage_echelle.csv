@@ -1,0 +1,5 @@
+instance,k,rows,cols,N,K,pas_min,population,capacite_abris,borne,config,modele,options,k_chemins,solveur,graine,temps_limite,statut,sauves,pct_evacues,ecart_borne,makespan_pas,makespan_min,objectif,borne_objectif,temps_s,temps_pretraitement_s,temps_compilation_s,temps_premiere_sol_s,temps_derniere_sol_s,nb_variables,nb_variables_bool,nb_contraintes,noeuds,echecs,nb_solutions,controle,erreur
+grille_8x8_NW_v2,9,8,8,64,26,27,35637,24945,24945,A,A,,,cp-sat,0,120.0,OPTIMAL,24945,70.0,0.0,8,221,673507,673507,27.451,,0.461863,1.85,27.38,9164,3802,9763,,9,6,OK,
+grille_8x8_NW_v2,9,8,8,64,26,27,35637,24945,24945,B,B,,5,chuffed,0,120.0,SATISFAIT,24113,67.66,0.0334,9,248,651042,,120.886,0.009,0.166795,0.83,0.92,1928,784,2758,2039872,1659923,7,OK,
+grille_8x8_NW_v2,9,8,8,64,26,27,35637,24945,24945,A,A,,,chuffed,0,120.0,SATISFAIT,24945,70.0,0.0,10,275,673505,,121.303,,0.465216,5.14,5.14,9164,3802,9763,,,1,OK,
+grille_8x8_NW_v2,9,8,8,64,26,27,35637,24945,24945,B,B,,5,cp-sat,0,120.0,SATISFAIT,24113,67.66,0.0334,8,221,651043,651047,120.142,0.007,0.12353,1.35,11.11,1880,811,2746,,0,7,OK,
