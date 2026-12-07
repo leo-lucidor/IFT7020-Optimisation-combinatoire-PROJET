@@ -102,3 +102,76 @@ def test_B_jamais_meilleur_que_A(nom):
     assert b["statut"] == "OPTIMAL"
     rejouer(b, inst, par)
     assert (b["sauves"], -b["makespan_pas"]) <= (a["sauves"], -a["makespan_pas"])
+
+
+# ---------------------------------------------------------------------------
+# Phase 2 : versions 1 (base de comparaison), décomposition lexicographique, LNS
+# ---------------------------------------------------------------------------
+
+def solveur_dispo(nom):
+    import subprocess
+    p = subprocess.run(["minizinc", "--solvers"], capture_output=True, text=True)
+    return nom.lower() in p.stdout.lower()
+
+
+@pytest.mark.parametrize("modele", ["A1", "B1"])
+@pytest.mark.parametrize("nom", sorted(ATTENDU))
+def test_versions_1(nom, modele):
+    """Les modèles de la phase 1 restent utilisables (base des comparaisons)."""
+    inst, par = fichiers(nom)
+    res = resoudre(modele, inst, par, "cp-sat", temps=60, k_chemins=20)
+    assert res["statut"] == "OPTIMAL", res
+    assert (res["sauves"], res["makespan_pas"]) == ATTENDU[nom][:2]
+    rejouer(res, inst, par)
+
+
+@pytest.mark.parametrize("option,solveur", [("redondante=false", "chuffed"),
+                                            ("anti_echange=false", "chuffed"),
+                                            ("recherche=2", "cp-sat")])
+def test_options_A(option, solveur):
+    """Les options d'ablation de A ne changent pas l'optimum.
+
+    Non testé avec Chuffed : recherche=0 (l'ancienne stratégie ne prouve plus l'optimum de
+    mini_01 et mini_02 en 30 s avec les contraintes de la v2) et recherche=2 (sans
+    annotation, Chuffed ne trouve rien en 60 s). Ce sont des résultats d'ablation."""
+    inst, par = fichiers("mini_03_piege")
+    res = resoudre("A", inst, par, solveur, temps=60, options=[option], libre=False)
+    assert res["statut"] == "OPTIMAL", res
+    assert (res["sauves"], res["makespan_pas"]) == ATTENDU["mini_03_piege"][:2]
+
+
+@pytest.mark.parametrize("option", ["redondante=false", "recherche=1", "recherche=3"])
+def test_options_B(option):
+    inst, par = fichiers("mini_02_goulot")
+    res = resoudre("B", inst, par, "chuffed", temps=60, k_chemins=20, options=[option])
+    assert res["statut"] == "OPTIMAL", res
+    assert (res["sauves"], res["makespan_pas"]) == ATTENDU["mini_02_goulot"][:2]
+
+
+@pytest.mark.parametrize("solveur", ["cp-sat", "highs"])
+@pytest.mark.parametrize("nom", sorted(ATTENDU))
+def test_A_lexicographique(nom, solveur):
+    """A en deux phases (max sauvés, puis dichotomie sur le makespan) = même optimum."""
+    if not solveur_dispo(solveur):
+        pytest.skip(f"{solveur} absent")
+    from resoudre import resoudre_lexico
+    inst, par = fichiers(nom)
+    res = resoudre_lexico(inst, par, solveur, temps=60)
+    assert res["statut"] == "OPTIMAL", res
+    assert (res["sauves"], res["makespan_pas"]) == ATTENDU[nom][:2]
+    rejouer(res, inst, par)
+
+
+@pytest.mark.parametrize("mode", ["lns", "direct"])
+@pytest.mark.parametrize("nom", sorted(ATTENDU))
+def test_lns_B(nom, mode):
+    """LNS OR-Tools sur B : solution valide, jamais meilleure que l'optimum de A."""
+    pytest.importorskip("ortools")
+    from lns_B import resoudre_lns
+    inst, par = fichiers(nom)
+    res = resoudre_lns(inst, par, temps=5, k_chemins=20, mode=mode)
+    rejouer(res, inst, par)
+    assert (res["sauves"], -res["makespan_pas"]) <= (ATTENDU[nom][0], -ATTENDU[nom][1])
+    if mode == "direct":  # CP-SAT seul prouve l'optimum de B, égal à celui de A ici
+        assert res["statut"] == "OPTIMAL"
+        assert (res["sauves"], res["makespan_pas"]) == ATTENDU[nom][:2]
