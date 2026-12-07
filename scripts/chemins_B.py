@@ -174,6 +174,21 @@ def construire(d, k_chemins, taille_paquet=None):
 
     taille = taille_paquet or d["arc_capacity"]
     pq = paquets(d, taille)
+
+    # Tâches de la v2 du modèle : (paquet g, utilisation u d'un chemin de sa cellule),
+    # regroupées par arc pour que chaque cumulative lise une tranche contiguë.
+    uses_par_origine = {}
+    for u, p in enumerate(use_path, start=1):
+        uses_par_origine.setdefault(path_origin[p - 1], []).append(u)
+    taches = sorted(((use_arc[u - 1], g, u)
+                     for g, (v, _) in enumerate(pq, start=1)
+                     for u in uses_par_origine.get(cid(v), [])))
+    n_arcs = len(arc_index)
+    arc_first, arc_count = [1] * n_arcs, [0] * n_arcs
+    for i, (a, _, _) in enumerate(taches, start=1):
+        if arc_count[a - 1] == 0:
+            arc_first[a - 1] = i
+        arc_count[a - 1] += 1
     return {
         "K": K,
         "n_packets": len(pq),
@@ -188,19 +203,27 @@ def construire(d, k_chemins, taille_paquet=None):
         "use_path": use_path,
         "use_arc": use_arc,
         "use_offset": use_offset,
+        "n_tasks": len(taches),
+        "task_packet": [g for _, g, _ in taches],
+        "task_use": [u for _, _, u in taches],
+        "arc_first": arc_first,
+        "arc_count": arc_count,
     }
 
 
-def ecrire(chemin_sortie, b, k_chemins, taille):
+def ecrire(chemin_sortie, b, k_chemins, taille, version=2):
+    """Écrit le .dzn des chemins. version=1 : champs de affectation_v1.mzn seulement
+    (MiniZinc refuse les champs que le modèle ne déclare pas)."""
     champs = ["packet_cell", "packet_size", "path_origin", "path_shelter", "path_len",
               "path_latest", "use_path", "use_arc", "use_offset"]
+    scalaires = ["n_packets", "n_paths", "n_uses"]
+    if version >= 2:
+        champs += ["task_packet", "task_use", "arc_first", "arc_count"]
+        scalaires += ["n_tasks"]
     lignes = [
         "% Généré par scripts/chemins_B.py : ne pas modifier à la main.",
         f"% k = {k_chemins} chemins par (cellule, abri), paquets de {taille} personnes au plus.",
-        f"n_packets = {b['n_packets']};",
-        f"n_paths = {b['n_paths']};",
-        f"n_uses = {b['n_uses']};",
-    ] + [f"{c} = {liste(b[c])};" for c in champs]
+    ] + [f"{c} = {b[c]};" for c in scalaires] + [f"{c} = {liste(b[c])};" for c in champs]
     with open(chemin_sortie, "w", encoding="utf-8") as f:
         f.write("\n".join(lignes) + "\n")
 
@@ -214,12 +237,14 @@ def main(argv=None):
                    help="chemins candidats par (cellule, abri) (défaut 5)")
     p.add_argument("--taille-paquet", type=int, default=None,
                    help="taille max d'un paquet (défaut : arc_capacity)")
+    p.add_argument("--version", type=int, default=2, choices=[1, 2],
+                   help="version du modèle B visée (défaut 2)")
     args = p.parse_args(argv)
 
     d = lire_dzn(args.instance, args.parametres)
     b = construire(d, args.k_chemins, args.taille_paquet)
     taille = args.taille_paquet or d["arc_capacity"]
-    ecrire(args.sortie, b, args.k_chemins, taille)
+    ecrire(args.sortie, b, args.k_chemins, taille, args.version)
     print(f"{b['n_packets']} paquets, {b['n_paths']} chemins, {b['n_uses']} utilisations d'arcs "
           f"-> {args.sortie}", file=sys.stderr)
 

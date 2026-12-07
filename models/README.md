@@ -2,13 +2,20 @@
 
 | Fichier | Formulation |
 |---|---|
-| `formulation_A/flot_etendu.mzn` | A : flot dans un réseau étendu dans le temps |
-| `formulation_B/affectation.mzn` | B : affectation (chemin précalculé) et ordonnancement (cumulative par arc) |
-| `../scripts/chemins_B.py` | Prétraitement de B : paquets, k chemins candidats, dernier départ |
-| `../scripts/resoudre.py` | Lance A ou B et affiche le résultat en JSON |
+| `formulation_A/flot_etendu.mzn` | A : flot dans un réseau étendu dans le temps (v2, phase 2) |
+| `formulation_B/affectation.mzn` | B : affectation (chemin précalculé) et ordonnancement (cumulative par arc) (v2) |
+| `formulation_A/flot_etendu_v1.mzn`, `formulation_B/affectation_v1.mzn` | Versions de la phase 1, gardées comme base de comparaison (`A1`, `B1`) |
+| `../scripts/chemins_B.py` | Prétraitement de B : paquets, k chemins candidats, dernier départ, tâches par arc |
+| `../scripts/resoudre.py` | Lance A, B, A1, B1 ou AL (A en deux phases lexicographiques) et affiche le résultat en JSON |
+| `../scripts/lns_B.py` | Recherche à grand voisinage OR-Tools CP-SAT sur la formulation B (étape 14) |
+| `../scripts/lancer_lot.py` | Lancement en lot instance × configuration × solveur → CSV (étape 16) |
+| `../scripts/analyser_lot.py` | Synthèse d'un CSV de lot : tableau Markdown, taille de rupture, figures |
+| `../scripts/visualiser.py` | Carte, instantanés, courbe des sauvés et animation d'un plan (étape 15) |
 | `../scripts/test_modeles.py` | Tests sur les mini-instances (`data/mini/`) |
 | `../scripts/verificateur.py` | Vérificateur indépendant des solutions (L4) |
 | `../scripts/generer_instance.py` | Génère une instance (`grid/model.mzn`, résolution k) et ses paramètres |
+
+Résultats et analyse de la phase 2 : `results/phase2/PHASE2.md`.
 
 ## Lancer
 
@@ -31,8 +38,26 @@ pytest scripts/test_modeles.py -v
 ```
 
 `resoudre.py` lance CP-SAT en recherche libre (`-f`) et Chuffed avec les annotations des
-modèles. Sur le 6×6 d'exemple, CP-SAT avec nos annotations ne trouve pas mieux que 407
-sauvés en 60 s, alors qu'en recherche libre il prouve l'optimum en 1 s.
+modèles (option `--libre oui|non` pour changer). Sur le 6×6 d'exemple, CP-SAT avec les
+annotations v1 ne trouve pas mieux que 407 sauvés en 60 s, alors qu'en recherche libre il
+prouve l'optimum en 1 s. Toutes les mesures sont faites sur un seul fil (`-p 1`).
+
+```bash
+# Variantes et options des modèles (paramètres « opt » : absents = modèle complet)
+python scripts/resoudre.py A1 inst.dzn par.dzn --solveur cp-sat          # version phase 1
+python scripts/resoudre.py A inst.dzn par.dzn -D redondante=false -D recherche=0
+python scripts/resoudre.py AL inst.dzn par.dzn --solveur highs --temps 120  # deux phases
+python scripts/lns_B.py inst.dzn par.dzn --temps 120 -v                    # LNS sur B
+```
+
+| Option (`-D`) | Modèle | Effet |
+|---|---|---|
+| `redondante=false` | A, B | retire les contraintes redondantes (A : sorties cumulées ≤ entrées ; B : cumulatives des abris et des départs) |
+| `anti_echange=false` | A | permet les allers-retours simultanés sur un arc |
+| `recherche=0` / `2` | A | annotations de la v1 / aucune annotation (défaut 1 : glouton pas par pas) |
+| `recherche=1` / `3` / `2` | B | paquets urgents d'abord / proches d'un abri d'abord / aucune (défaut 0 : ordre des cellules) |
+| `objectif=1` / `2` | A | max sauvés seulement / première solution réalisable (utilisés par AL) |
+| `mk_max=T`, `sauves_min=S` | A | personne n'entre dans un abri après le pas T / au moins S sauvés (utilisés par AL) |
 
 ## Paramètres hors format
 
@@ -117,23 +142,39 @@ pour chaque solution des tests.
 
 ## Formulation A en bref
 
-Variables `occ[c,k]` (présents), `wait[c,k]`, `x[a,k]` (flot sur l'arc a pendant le pas k),
-`s[j,k]` (entrées dans l'abri j) et `drop[c,k]` (non évacués).
+Variables `occ[c,k]` (présents), `wait[c,k]`, `x[c,d,k]` (flot de c vers son voisin dans la
+direction d pendant le pas k), `s[j,k]` (entrées dans l'abri j) et `drop[c,k]` (non évacués).
 
 - Conservation à chaque nœud (c,k), capacité des arcs et des abris.
-- **Prétraitement** : `early[c]` et `late[c]` (relaxations de Bellman-Ford dans le modèle)
-  donnent la fenêtre où quelqu'un peut utilement être en c. Les variables hors fenêtre
-  sont fixées à 0.
+- **Prétraitement** : `early[c]` et `late[c]` (relaxations de Bellman-Ford arrêtées au
+  point fixe) donnent la fenêtre où quelqu'un peut utilement être en c. Les variables hors
+  fenêtre sont fixées à 0.
+- **Bornes** (v2) : `ub_occ[c,k]` = population de départ + entrées maximales par les arcs
+  utilisables jusque-là ; borne des sauvés (population d'où un abri est atteignable) ;
+  borne inférieure du makespan.
 - **Contrainte redondante** : les sorties cumulées d'une cellule ne dépassent pas ses
-  entrées cumulées. Sans elle, Chuffed ne prouve pas l'optimum de `mini_03`.
+  entrées cumulées. Sans elle, Chuffed ne prouve pas l'optimum de `mini_03`. En v2, elle
+  passe par des variables cumulées (O(N·K) termes au lieu de O(N·K²)).
 - **Renoncer** (`drop`) n'est permis qu'au pas 0 ou au dernier pas utile de la cellule. Ça
   brise une symétrie et garantit qu'une recherche gloutonne trouve toujours une solution.
+- **Anti-échange** (v2) : pas de flot simultané sur un arc et son arc inverse.
+- **Recherche** (v2) : glouton pas par pas (abris, arcs qui descendent vers un abri au max,
+  autres arcs à 0). Tout le pas k est décidé avant le pas k+1 : la première descente est
+  sans échec. Avec l'ancienne stratégie, Chuffed ne trouvait aucune solution dès le 8×8.
+- **AL, deux phases** (`resoudre.py AL`) : sans le makespan, A est un flot maximal dans
+  un réseau étendu dans le temps (matrice totalement unimodulaire, la relaxation linéaire
+  est entière). Phase 1 : max sauvés (`objectif=1`). Phase 2 : dichotomie sur le plus
+  petit T tel qu'on sauve encore S* personnes (`objectif=2`, `mk_max=T`,
+  `sauves_min=S*`) ; `mk_max` raccourcit `late` des abris, donc réduit le réseau. Avec
+  HiGHS (solveur PLNE fourni avec MiniZinc), c'est la méthode qui prouve l'optimum le plus
+  loin : jusqu'au 12×12 et au 18×18 NW (voir `results/phase2/PHASE2.md`).
 
 ## Formulation B en bref
 
 En Python : la population de chaque cellule est découpée en paquets de taille au plus
 `arc_capacity`. Pour chaque (cellule, abri), on garde les k plus courts chemins praticables,
-avec leur **dernier départ**, `min(K − L, min_i last_safe[v_i] − i)`.
+avec leur **dernier départ**, `min(K − L, min_i last_safe[v_i] − i)`. En v2, les tâches
+(paquet, arc d'un chemin candidat) sont aussi regroupées par arc (`arc_first`, `arc_count`).
 
 Dans MiniZinc : `route[g]` (0 = non évacué) et `dep[g]`.
 
@@ -141,11 +182,21 @@ Dans MiniZinc : `route[g]` (0 = non évacué) et `dep[g]`.
 - Une **cumulative par arc** gère la congestion : tâche de durée 1 qui commence à
   `dep + décalage`, avec une demande égale à la taille du paquet si ce chemin est choisi.
 - Capacité des abris et bris de symétrie entre paquets identiques.
+- v2 : redondantes (au plus deg·arc_capacity entrées par pas dans un abri et départs
+  par pas depuis une cellule), bornes de `dep`, des sauvés et du makespan.
 
 Différences avec A, à discuter dans le rapport : un paquet ne s'arrête pas en route, et
 seuls k chemins sont permis. B vaut donc au mieux A (exemple : `mini_02` avec k = 10).
 
-## Premiers temps de calcul (machine de développement, limite 60 s)
+**LNS** (`scripts/lns_B.py`) : même modèle écrit avec l'API Python de CP-SAT (intervalles
+optionnels + `AddCumulative`). Solution initiale gloutonne, puis sous-problèmes où l'on
+fixe tous les paquets sauf un voisinage (aléatoire, zone, abri, paquets arrivés au
+makespan), 3 s chacun, taille adaptative. `--mode direct` résout le même modèle d'un
+bloc (référence).
+
+## Premiers temps de calcul de la phase 1 (machine de développement, limite 60 s)
+
+Résultats de la phase 2 (v2, passage à l'échelle, ablation) : `results/phase2/PHASE2.md`.
 
 | Instance | A Chuffed | A CP-SAT | B Chuffed | B CP-SAT (k = 5) |
 |---|---|---|---|---|

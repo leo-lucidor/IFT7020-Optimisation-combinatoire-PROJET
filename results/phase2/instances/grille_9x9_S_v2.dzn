@@ -1,0 +1,42 @@
+% Généré par scripts/generer_instance.py (k = 8)
+% --- Grid ---
+% cell = 8x8 blocks = 192 chains
+rows = 9;
+cols = 9;
+
+% --- People to move per cell: evacuate (86%) AND in a cell the fire reaches ---
+% (= at_risk ; the format field is called population. Residents: 218779, evacuating: 188130)
+population = [|
+  0, 0, 0, 0, 0, 0, 0, 0, 0 |
+  0, 0, 0, 0, 0, 0, 0, 0, 0 |
+  0, 0, 12, 10, 11, 439, 6966, 0, 0 |
+  0, 0, 10, 12, 438, 6966, 17888, 0, 0 |
+  0, 0, 0, 10, 224, 5719, 0, 0, 0 |
+  0, 0, 0, 0, 0, 0, 0, 0, 0 |
+  0, 0, 0, 0, 0, 0, 0, 0, 0 |
+  0, 0, 0, 0, 0, 0, 0, 0, 0 |
+  0, 0, 0, 0, 0, 0, 0, 0, 0 |];
+
+% --- Shelters ---
+n_shelters = 3;
+shelter_row      = [3, 4, 5];
+shelter_col      = [8, 8, 7];
+shelter_capacity = [9031, 9031, 9031];
+
+% --- Fire arrival time per cell (minutes) ---
+% First block of the cell reached; 1800 = never reached
+fire_arrival = [|
+  1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800 |
+  1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800 |
+  1800, 1800, 1440, 1440, 1440, 1440, 1440, 1800, 1800 |
+  1800, 1800, 1440, 480, 480, 480, 1440, 1800, 1800 |
+  1800, 1800, 1800, 480, 0, 480, 1800, 1800, 1800 |
+  1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800 |
+  1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800 |
+  1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800 |
+  1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800 |];
+
+% --- Evacuation parameters ---
+alert_delay = 5;
+travel_time_step = 24;   % cell of 3862 m at 10 km/h
+horizon = 720;   % evacuation horizon (minutes); fire simulated over 1440
