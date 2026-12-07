@@ -7,6 +7,8 @@
 | `../scripts/chemins_B.py` | Prétraitement de B : paquets, k chemins candidats, dernier départ |
 | `../scripts/resoudre.py` | Lance A ou B et affiche le résultat en JSON |
 | `../scripts/test_modeles.py` | Tests sur les mini-instances (`data/mini/`) |
+| `../scripts/verificateur.py` | Vérificateur indépendant des solutions (L4) |
+| `../scripts/generer_instance.py` | Génère une instance (`grid/model.mzn`, résolution k) et ses paramètres |
 
 ## Lancer
 
@@ -72,9 +74,46 @@ Une ligne JSON par solution :
  "arrivees":[[3,1,20],[4,1,5]]}            // [pas, abri, nb]
 ```
 
-B ajoute `"paquets":[[[l,c], taille, chemin, départ], ...]`. Le vérificateur (L4) peut
-rejouer `mouvements` et `arrivees`. `scripts/test_modeles.py` (fonction `rejouer`) en fait
-déjà un contrôle minimal.
+B ajoute `"paquets":[[[l,c], taille, chemin, départ], ...]`.
+
+## Générer une instance
+
+```bash
+python scripts/generer_instance.py -k 9 -o data/instances            # 8×8 (grossière)
+python scripts/generer_instance.py -k 3 --vent W --vitesse 2 -o data/instances   # 24×24
+python scripts/test_bout_en_bout.py --k 9 --vents NW,W,S --temps 60  # générer + A/B + vérifier
+```
+
+Le pas de temps n'est plus fixé : `grid/model.mzn` le calcule comme le temps de
+traversée d'une cellule à `EVAC_SPEED_KMH` (24·k chaînes ; k=9 → 27 min, k=3 → 9 min,
+k=1 → 3 min à 10 km/h). L'horizon d'évacuation (`EVAC_HORIZON_H`, 12 h) est distinct
+de la simulation du feu (T · PERIOD_HOURS = 24 h) : les personnes que le feu atteint
+pendant la simulation doivent être à l'abri avant la fin de l'horizon. `arc_capacity`
+vaut ceil(population / 40), comme en phase 1. **Ces trois valeurs sont provisoires** et
+sont à justifier dans le rapport.
+
+Ordre de grandeur (CP-SAT, 60 s) : k=9 (K = 26) est résolu par A et B ; k=3 (24×24,
+K = 79) ne donne encore rien en 60 s.
+
+## Vérifier une solution (L4)
+
+`scripts/verificateur.py` relit l'instance et la solution JSON, sans rien réutiliser des
+modèles ni des autres scripts, et contrôle : format, adjacence, passage dans le feu
+(départ, arrivée, entrée dans l'abri), capacités d'arcs (mouvements identiques additionnés)
+et d'abris, conservation (plan rejoué pas à pas) et objectif (sauves, perdus, makespan,
+K, `sauves·(K+1) − makespan`). Il donne aussi une borne supérieure des sauvés (capacités
+d'arcs ignorées) pour mesurer l'écart.
+
+```bash
+python scripts/resoudre.py A inst.dzn par.dzn > sol.json
+python scripts/verificateur.py inst.dzn par.dzn sol.json          # code 0 si valide, 1 sinon
+python scripts/resoudre.py B inst.dzn par.dzn | python scripts/verificateur.py inst.dzn par.dzn - --json
+pytest scripts/test_verificateur.py -v                            # sans MiniZinc
+```
+
+Depuis Python : `verificateur.verifier_fichiers(inst, par, sol_dict)` renvoie
+`{"valide", "erreurs", "avertissements", "recalcule"}`. `test_modeles.rejouer` l'appelle
+pour chaque solution des tests.
 
 ## Formulation A en bref
 

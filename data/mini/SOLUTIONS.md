@@ -63,6 +63,6 @@ population            feu (min)              abri : (2,5), capacité 25
   4 personnes (celles de (2,4), arrivées au pas 1), plus 10 par (2,4)→(2,5), plus 10 par
   (1,5)→(2,5), soit 24 < 25. Le makespan vaut donc au moins 4.
 - 4 est atteint : 10 personnes de (1,3) passent par le haut (départ 0, arrivée 3) et 10 de
-  (2,2) par le bas (départ 0, arrivée 3). Les 5 dernières de (2,2) partent au pas 1 (arrivée 4).
+  (2,2) par le bas (départ 0, arrivée 3). Il reste alors 1 place : une personne de plus de (2,2) part au pas 1 (arrivée 4).
   (2,2) est encore praticable au pas 1.
 - **25 sauvés, makespan 4 pas = 5 + 4 × 4 = 21 min.**

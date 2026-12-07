@@ -5,7 +5,7 @@
 Nécessite MiniZinc avec Chuffed et OR-Tools CP-SAT (scripts/check_solvers.sh).
 Les valeurs attendues sont justifiées à la main dans data/mini/SOLUTIONS.md.
 En plus des valeurs, chaque solution est rejouée ici (contrôle minimal : population,
-capacités, feu) en attendant le vérificateur indépendant de L4.
+capacités, feu) puis vérifiée par le vérificateur indépendant (scripts/verificateur.py).
 """
 
 import os
@@ -16,6 +16,7 @@ import pytest
 
 from chemins_B import lire_dzn
 from resoudre import RACINE, resoudre
+from verificateur import verifier_fichiers
 
 MINI = os.path.join(RACINE, "data", "mini")
 SOLVEURS = ["chuffed", "cp-sat"]
@@ -35,7 +36,9 @@ def fichiers(nom):
 
 
 def rejouer(res, inst, par):
-    """Contrôle simple d'une solution : flux, capacités, feu, objectif."""
+    """Contrôle complet par le vérificateur indépendant (L4), puis contrôle simple."""
+    rapport = verifier_fichiers(inst, par, res)
+    assert rapport["valide"], "vérificateur : " + "; ".join(rapport["erreurs"][:5])
     d = lire_dzn(inst, par)
     tau, alerte, marge = d["travel_time_step"], d["alert_delay"], d["safety_margin"]
     cap = d["arc_capacity"]

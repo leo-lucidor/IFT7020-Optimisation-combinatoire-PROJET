@@ -33,11 +33,13 @@ int: NS;                                        % number of shelters
 int: CAP_PCT;                                   % total capacity, % of total_at_risk
 int: R_COVER_BLOCKS;                            % coverage radius (Manhattan, blocks)
 int: ALERT_DELAY;
-int: TRAVEL_TIME_STEP;
+int: EVAC_SPEED_KMH;                            % evacuation speed (km/h, congested traffic)
+int: EVAC_HORIZON_H;                            % evacuation horizon (hours)
 
 constraint assert(speed_idx in index_set(SPEED) /\ speed_idx in index_set(EVAC),
                   "speed_idx out of range");
 constraint assert(k >= 1 /\ B mod k = 0, "k must divide B");
+constraint assert(EVAC_SPEED_KMH >= 1 /\ EVAC_HORIZON_H >= 1, "evacuation speed/horizon must be >= 1");
 constraint assert((BLOCK_CHAINS * 60) mod SPEED[speed_idx] = 0,
                   "block crossing time must be a whole number of minutes");
 constraint assert(ign_row_lo in 1..B /\ ign_row_hi in ign_row_lo..B /\
@@ -51,6 +53,13 @@ int: evac_pct = EVAC[speed_idx];
 int: block_min = BLOCK_CHAINS * 60 div SPEED[speed_idx];   % minutes to cross one block
 int: horizon_min = T * PERIOD_HOURS * 60;       % minutes simulated
 int: never_min   = (T + 1) * PERIOD_HOURS * 60; % fire_arrival value for cells never reached
+
+% Evacuation time step = time to cross one cell, so it follows the resolution k
+% (1 chain = 20.1168 m). Rounded up to whole minutes.
+int: cell_m = cell_size_chains * 20117 div 1000;
+int: TRAVEL_TIME_STEP = (cell_m * 60 + EVAC_SPEED_KMH * 1000 - 1) div (EVAC_SPEED_KMH * 1000);
+% Evacuation horizon, distinct from the fire simulation (T * PERIOD_HOURS).
+int: evac_horizon_min = EVAC_HORIZON_H * 60;
 
 % ---------- Synthetic base raster (B x B blocks) ----------
 function int: blk_pop(int: r, int: c) =
@@ -160,6 +169,6 @@ output [
   "fire_arrival = ", mat(fire_arrival), "\n",
   "% --- Evacuation parameters ---\n",
   "alert_delay = \(ALERT_DELAY);\n",
-  "travel_time_step = \(TRAVEL_TIME_STEP);\n",
-  "horizon = \(horizon_min);   % planning horizon (minutes)\n"
+  "travel_time_step = \(TRAVEL_TIME_STEP);   % cell of \(cell_m) m at \(EVAC_SPEED_KMH) km/h\n",
+  "horizon = \(evac_horizon_min);   % evacuation horizon (minutes); fire simulated over \(horizon_min)\n"
 ];
