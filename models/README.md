@@ -166,8 +166,8 @@ direction d pendant le pas k), `s[j,k]` (entrées dans l'abri j) et `drop[c,k]` 
   est entière). Phase 1 : max sauvés (`objectif=1`). Phase 2 : dichotomie sur le plus
   petit T tel qu'on sauve encore S* personnes (`objectif=2`, `mk_max=T`,
   `sauves_min=S*`) ; `mk_max` raccourcit `late` des abris, donc réduit le réseau. Avec
-  HiGHS (solveur PLNE fourni avec MiniZinc), c'est la seule méthode qui prouve l'optimum
-  au-delà du 8×8.
+  HiGHS (solveur PLNE fourni avec MiniZinc), c'est la méthode qui prouve l'optimum le plus
+  loin : jusqu'au 12×12 et au 18×18 NW (voir `results/phase2/PHASE2.md`).
 
 ## Formulation B en bref
 
@@ -194,7 +194,9 @@ fixe tous les paquets sauf un voisinage (aléatoire, zone, abri, paquets arrivé
 makespan), 3 s chacun, taille adaptative. `--mode direct` résout le même modèle d'un
 bloc (référence).
 
-## Premiers temps de calcul (machine de développement, limite 60 s)
+## Premiers temps de calcul de la phase 1 (machine de développement, limite 60 s)
+
+Résultats de la phase 2 (v2, passage à l'échelle, ablation) : `results/phase2/PHASE2.md`.
 
 | Instance | A Chuffed | A CP-SAT | B Chuffed | B CP-SAT (k = 5) |
 |---|---|---|---|---|
