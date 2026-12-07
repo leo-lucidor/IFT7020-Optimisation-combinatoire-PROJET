@@ -7,6 +7,7 @@
 | `../scripts/chemins_B.py` | Prétraitement de B : paquets, k chemins candidats, dernier départ |
 | `../scripts/resoudre.py` | Lance A ou B et affiche le résultat en JSON |
 | `../scripts/test_modeles.py` | Tests sur les mini-instances (`data/mini/`) |
+| `../scripts/verificateur.py` | Vérificateur indépendant des solutions (L4) |
 
 ## Lancer
 
@@ -72,9 +73,27 @@ Une ligne JSON par solution :
  "arrivees":[[3,1,20],[4,1,5]]}            // [pas, abri, nb]
 ```
 
-B ajoute `"paquets":[[[l,c], taille, chemin, départ], ...]`. Le vérificateur (L4) peut
-rejouer `mouvements` et `arrivees`. `scripts/test_modeles.py` (fonction `rejouer`) en fait
-déjà un contrôle minimal.
+B ajoute `"paquets":[[[l,c], taille, chemin, départ], ...]`.
+
+## Vérifier une solution (L4)
+
+`scripts/verificateur.py` relit l'instance et la solution JSON, sans rien réutiliser des
+modèles ni des autres scripts, et contrôle : format, adjacence, passage dans le feu
+(départ, arrivée, entrée dans l'abri), capacités d'arcs (mouvements identiques additionnés)
+et d'abris, conservation (plan rejoué pas à pas) et objectif (sauves, perdus, makespan,
+K, `sauves·(K+1) − makespan`). Il donne aussi une borne supérieure des sauvés (capacités
+d'arcs ignorées) pour mesurer l'écart.
+
+```bash
+python scripts/resoudre.py A inst.dzn par.dzn > sol.json
+python scripts/verificateur.py inst.dzn par.dzn sol.json          # code 0 si valide, 1 sinon
+python scripts/resoudre.py B inst.dzn par.dzn | python scripts/verificateur.py inst.dzn par.dzn - --json
+pytest scripts/test_verificateur.py -v                            # sans MiniZinc
+```
+
+Depuis Python : `verificateur.verifier_fichiers(inst, par, sol_dict)` renvoie
+`{"valide", "erreurs", "avertissements", "recalcule"}`. `test_modeles.rejouer` l'appelle
+pour chaque solution des tests.
 
 ## Formulation A en bref
 

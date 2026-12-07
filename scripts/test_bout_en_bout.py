@@ -12,8 +12,8 @@
 3. complète les champs manquants avec des valeurs de test (--alert-delay, --pas) et écrit
    un fichier de paramètres (marge, capacité d'arc) ;
 4. résout avec A et B, Chuffed et CP-SAT, via scripts/resoudre.py ;
-5. rejoue chaque solution avec le contrôle minimal de test_modeles.rejouer (en attendant
-   le vérificateur indépendant de l'étape 11) ;
+5. contrôle chaque solution avec test_modeles.rejouer, qui appelle le vérificateur
+   indépendant (scripts/verificateur.py) ;
 6. écrit un CSV dans results/phase1/.
 
 Le générateur n'est pas modifié. Il donne des valeurs par défaut à `wind` et `speed_idx`
