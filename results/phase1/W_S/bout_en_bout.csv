@@ -1,0 +1,9 @@
+instance,modele,solveur,statut,sauves,population,menaces,capacite_abris,makespan_pas,temps_s,controle,champs_ajoutes,erreur
+zhou_W_v2,A,chuffed,INCONNU,,15834,15719,9453,,121.39,—,alert_delay travel_time_step,
+zhou_W_v2,A,cp-sat,SATISFAIT,9453,15834,15719,9453,45,120.37,OK,alert_delay travel_time_step,
+zhou_W_v2,B,chuffed,SATISFAIT,9427,15834,15719,9453,12,120.75,OK,alert_delay travel_time_step,
+zhou_W_v2,B,cp-sat,SATISFAIT,9453,15834,15719,9453,9,120.36,OK,alert_delay travel_time_step,
+zhou_S_v2,A,chuffed,INCONNU,,15834,8433,5064,,121.476,—,alert_delay travel_time_step,
+zhou_S_v2,A,cp-sat,OPTIMAL,5064,15834,8433,5064,1,41.045,OK,alert_delay travel_time_step,
+zhou_S_v2,B,chuffed,SATISFAIT,4984,15834,8433,5064,10,120.658,OK,alert_delay travel_time_step,
+zhou_S_v2,B,cp-sat,SATISFAIT,5064,15834,8433,5064,5,120.612,OK,alert_delay travel_time_step,

@@ -1,0 +1,29 @@
+% Mini-instance 1 : pas de congestion, tout le monde est sauvé.
+% Grille 2 x 5, feu parti de (1,1) à t = 0, 10 min par case (distance de Manhattan).
+% Un abri en (2,5). Déplacement : 1 min par case, alerte immédiate.
+% Solution attendue : voir SOLUTIONS.md (30 sauvés, makespan 4 pas = 4 min).
+
+% --- Grid ---
+rows = 2;
+cols = 5;
+
+% --- Population per cell (people living in each cell) ---
+population = [|
+   0, 10,  0,  5,  0 |
+   8,  0,  7,  0,  0 |];
+
+% --- Shelters ---
+n_shelters = 1;
+shelter_row      = [2];
+shelter_col      = [5];
+shelter_capacity = [100];
+
+% --- Fire arrival time per cell (minutes) ---
+fire_arrival = [|
+   0, 10, 20, 30, 40 |
+  10, 20, 30, 40, 50 |];
+
+% --- Evacuation parameters ---
+alert_delay      = 0;    % minutes before people can start moving
+travel_time_step = 1;    % minutes to move one cell (4-neighbour)
+horizon          = 20;   % planning horizon (minutes)

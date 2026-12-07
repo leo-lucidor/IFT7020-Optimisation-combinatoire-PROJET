@@ -1,0 +1,37 @@
+% --- Grid ---
+rows = 8;
+cols = 8;
+
+% --- Population per cell (people living in each cell) ---
+population = [|
+  8, 7, 7, 7, 7, 8, 505, 4500 |
+  7, 8, 7, 7, 7, 505, 4501, 9900 |
+  7, 7, 8, 7, 505, 4500, 9900, 15300 |
+  7, 7, 7, 8, 1750, 6900, 12300, 17700 |
+  7, 7, 7, 7, 32, 2050, 7200, 12600 |
+  8, 7, 7, 7, 7, 32, 2050, 7200 |
+  7, 8, 7, 7, 7, 7, 32, 2050 |
+  7, 7, 8, 7, 7, 7, 7, 32 |];
+
+% --- Shelters ---
+n_shelters = 3;
+shelter_row      = [3, 3, 3];
+shelter_col      = [6, 7, 8];
+shelter_capacity = [15119, 15119, 15119];
+
+% --- Fire arrival time per cell (minutes) ---
+% Precomputed with the paper's downwind propagation; 1800 = never reached
+fire_arrival = [|
+  1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800 |
+  1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800 |
+  1800, 1800, 1800, 1800, 1800, 1800, 1800, 1800 |
+  1800, 1800, 1800, 0, 0, 360, 720, 1080 |
+  1800, 1800, 1800, 0, 0, 360, 720, 1080 |
+  1800, 1800, 1800, 360, 360, 360, 720, 1080 |
+  1800, 1800, 1800, 720, 720, 720, 720, 1080 |
+  1800, 1800, 1800, 1080, 1080, 1080, 1080, 1080 |];
+
+% --- Evacuation parameters ---
+horizon = 1440;   % planning horizon (minutes)
+alert_delay = 60;   % AJOUTÉ par le test
+travel_time_step = 30;   % AJOUTÉ par le test

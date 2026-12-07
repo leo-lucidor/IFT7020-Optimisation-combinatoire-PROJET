@@ -1,0 +1,5 @@
+instance,modele,solveur,statut,sauves,population,menaces,capacite_abris,makespan_pas,temps_s,controle,champs_ajoutes,erreur
+zhou_NW_v2,A,chuffed,SATISFAIT,3318,15834,5530,3318,2,21.368,OK,alert_delay travel_time_step,
+zhou_NW_v2,A,cp-sat,INCONNU,,15834,5530,3318,,20.237,—,alert_delay travel_time_step,
+zhou_NW_v2,B,chuffed,INCONNU,,15834,5530,3318,,20.02,—,alert_delay travel_time_step,
+zhou_NW_v2,B,cp-sat,INCONNU,,15834,5530,3318,,20.015,—,alert_delay travel_time_step,

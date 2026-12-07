@@ -1,0 +1,3 @@
+% Paramètres hors format de la mini-instance 3
+safety_margin = 2;
+arc_capacity  = 10;
