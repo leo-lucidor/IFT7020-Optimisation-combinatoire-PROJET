@@ -121,7 +121,8 @@ def figures(d, prefixe):
     for i, m in enumerate(methodes):
         gm = g[(g["methode"] == m) & g["ecart"].notna()]
         if len(gm):
-            ax.plot(gm["N"], 100 * gm["ecart"], styles[i % len(styles)], label=m, ms=4, lw=1.2)
+            ax.plot(gm["N"], 100 * gm["ecart"], styles[i % len(styles)], label=m, ms=4, lw=1.2,
+                    color=plt.cm.tab20(i % 20))
     ax.set_xscale("log")
     ax.set_xlabel("nombre de cellules N (échelle log)")
     ax.set_ylabel("écart des sauvés à la meilleure solution connue (%)")
@@ -136,7 +137,8 @@ def figures(d, prefixe):
     for i, m in enumerate(methodes):
         gm = g[(g["methode"] == m) & g["temps"].notna()]
         if len(gm):
-            ax.plot(gm["N"], gm["temps"], styles[i % len(styles)], label=m, ms=4, lw=1.2)
+            ax.plot(gm["N"], gm["temps"], styles[i % len(styles)], label=m, ms=4, lw=1.2,
+                    color=plt.cm.tab20(i % 20))
     ax.axhline(d["temps_limite"].max(), color="#888", ls="--", lw=1, label="temps limite")
     ax.set_xscale("log")
     ax.set_yscale("log")
