@@ -4,7 +4,7 @@
 
 Conditions : temps limite de 120 s, un fil par lancement, 3 lancements en parallèle (conteneur de 4 cœurs, 15 Go), 3 graines pour CP-SAT et la LNS. Les 357 solutions trouvées passent toutes le vérificateur indépendant. Les 15 lancements sans solution sont des cas de A en 18×18 et 24×24.
 
-> **Mise à jour (8 déc., soir).** La méthode hybride H (section 6) prouve l'optimum sur les 33 instances de la campagne, 24×24 compris, en 32 à 94 s. Les sections 1 à 5 décrivent les méthodes de la phase 2 seules.
+> **Mise à jour (8 déc., soir).** La méthode hybride H (section 6) prouve l'optimum sur les 33 instances de la campagne, 24×24 compris, en 32 à 94 s, et sur trois grilles 36×36 en moins de 250 s. La section 7 mesure CP-SAT sur 4 fils. Les sections 1 à 5 décrivent les méthodes de la phase 2 seules.
 
 ## 1. Quelle méthode gagne, et quand
 
@@ -58,7 +58,7 @@ Moyenne sur les 3 vents (`analyse_t120/resolution.png`) :
 
 ## 5. Limites
 
-- 120 s par lancement au lieu des 300 s du plan, et un seul fil. CP-SAT est conçu pour plusieurs fils, et ce choix le désavantage par rapport à Chuffed.
+- 120 s par lancement au lieu des 300 s du plan, et un seul fil. CP-SAT est conçu pour plusieurs fils, et ce choix le désavantage par rapport à Chuffed. Voir la section 7 pour l'effet de 4 fils.
 - Dans le plan principal, les abris sont toujours dimensionnés à 70 % : le premier critère y est donc toujours la capacité des abris. La variante `capacite_100` montre que les conclusions changent quand ce n'est plus le cas.
 - A n'a pas été lancé en 24×24. A avec Chuffed manque de mémoire dès le 18×18 (15 Go).
 - La population menacée change avec la résolution : une cellule est touchée dès son premier bloc. On compare donc des pourcentages, pas des nombres bruts.
@@ -100,7 +100,26 @@ La LNS fixe occupe 30 s sur ces temps : le reste (les appels à A) prend de 2 s 
 
 H atteint la borne des sauvés sur les 3 instances (premier critère prouvé), mais n'a pas le temps de prouver le makespan en 120 s : chaque appel à A recompile un modèle plus gros. B avec HiGHS ne trouve rien.
 
+Avec **300 s** (`grand_t300.csv`), H **prouve les 3 optimums** en 185 à 250 s, avec HiGHS comme avec CP-SAT : 41 min (NW), 65 min (S) et 47 min (W). En 120 s, B et la LNS finissaient de 9 à 29 % plus tard (53, 71 et 59 min), et sauvaient 2 % de moins en S.
+
 **Limites de H.** La preuve dépend de la borne U : si les capacités d'arcs empêchent de l'atteindre, le galop monte jusqu'à K et H retombe sur AL (cela n'arrive sur aucune de nos instances). La part de la LNS (30 s) pourrait être réduite sur les petites grilles.
+
+## 7. CP-SAT sur 4 fils
+
+Pour lever la limite « un seul fil » de la section 5, B et A (options CP-SAT) ont été relancés avec 4 fils, un lancement à la fois, sur les 18×18 et 24×24 de vitesse 2 (120 s, `fils4_t120.csv`, option `--fils` de `lancer_lot.py`). Comparaison avec la graine 0 à un fil :
+
+| Instance | B, 1 fil | B, 4 fils | A, 1 fil | A, 4 fils | H (1 fil) |
+|---|---|---|---|---|---|
+| 18×18 NW | 10212, 101 min | 10212, 101 min (optimum de B en 10 s) | 9772, 713 min | **10257, 77 min, prouvé en 38 s** | 10257, 77 min, prouvé |
+| 18×18 S | 9950, 113 min | 9950, 113 min | 6502, 713 min | **9990, 77 min, prouvé en 26 s** | 9990, 77 min, prouvé |
+| 18×18 W | 22172, 89 min | 22166, 89 min | aucune solution | 22227, 233 min | 22227, 77 min, prouvé |
+| 24×24 NW | 6858, 77 min | 6858, 68 min | — | — | 6858, 59 min, prouvé |
+| 24×24 S | 7116, 77 min | 7116, 68 min | — | — | 7116, 68 min, prouvé |
+| 24×24 W | 18318, 68 min | 18318, 68 min | — | — | 18318, 68 min, prouvé |
+
+- **A profite beaucoup du parallélisme** : il prouve 2 optimums sur 3 en 18×18, contre aucun à un fil. La section 1 sous-estimait donc A / CP-SAT.
+- **B change peu** : même nombre de sauvés, meilleure solution trouvée 2 à 10 fois plus tôt, et makespan un peu meilleur en 24×24. Sa limite vient des chemins candidats, pas du solveur.
+- **H à un fil reste devant**, avec 4 fois moins de puissance de calcul : c'est la seule méthode qui prouve tout.
 
 ## Relancer
 
@@ -113,4 +132,12 @@ python scripts/lancer_lot.py --instances "results/phase3/instances/base/*.dzn,re
     --configs H --solveurs highs --temps 120 -j 3 --csv results/phase3/hybride_t120.csv --brut results/raw/phase3
 python scripts/lancer_lot.py --instances "results/phase3/instances/grand/*.dzn" \
     --configs H,LNS,B --solveurs highs,cp-sat --temps 120 -j 3 --csv results/phase3/grand_t120.csv --brut results/raw/phase3
+python scripts/lancer_lot.py --instances "results/phase3/instances/grand/*.dzn" \
+    --configs H --solveurs highs,cp-sat --temps 300 -j 3 --csv results/phase3/grand_t300.csv --brut results/raw/phase3
+# CP-SAT sur 4 fils (section 7)
+python scripts/lancer_lot.py --instances "results/phase3/instances/base/grille_18x18_*_v2.dzn,results/phase3/instances/base/grille_24x24_*_v2.dzn" \
+    --configs B --solveurs cp-sat --temps 120 -j 1 --fils 4 --csv results/phase3/fils4_t120.csv --brut results/raw/phase3_fils4
+python scripts/lancer_lot.py --instances "results/phase3/instances/base/grille_18x18_*_v2.dzn" \
+    --configs A+redondante=false+anti_echange=false --solveurs cp-sat --temps 120 -j 1 --fils 4 \
+    --csv results/phase3/fils4_t120.csv --brut results/raw/phase3_fils4
 ```

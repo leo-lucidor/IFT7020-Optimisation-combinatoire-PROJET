@@ -1,0 +1,7 @@
+instance,k,rows,cols,N,K,pas_min,population,capacite_abris,borne,config,modele,options,k_chemins,solveur,graine,temps_limite,statut,sauves,pct_evacues,ecart_borne,makespan_pas,makespan_min,objectif,borne_objectif,temps_s,temps_pretraitement_s,temps_compilation_s,temps_premiere_sol_s,temps_derniere_sol_s,nb_variables,nb_variables_bool,nb_contraintes,noeuds,echecs,nb_solutions,controle,erreur
+grille_36x36_NW_v2,2,36,36,1296,119,6,6157,4308,4308,H,H,,,cp-sat,0,300.0,OPTIMAL,4308,69.97,0.0,6,41,516954,,184.571,,33.0513,36.86,109.67,156269,300,3190,,1,1,OK,
+grille_36x36_NW_v2,2,36,36,1296,119,6,6157,4308,4308,H,H,,,highs,0,300.0,OPTIMAL,4308,69.97,0.0,6,41,516954,,190.878,,33.9944,37.16,112.616,156589,,3376,1,,1,OK,
+grille_36x36_S_v2,2,36,36,1296,119,6,6848,4791,4791,H,H,,,highs,0,300.0,OPTIMAL,4791,69.96,0.0,10,65,574910,,237.033,,36.3241,40.19,237.033,160226,,8656,1,,1,OK,
+grille_36x36_W_v2,2,36,36,1296,119,6,20967,14676,14676,H,H,,,highs,0,300.0,OPTIMAL,14676,70.0,0.0,7,47,1761113,,203.247,,37.5497,41.42,164.343,157463,,6227,1,,1,OK,
+grille_36x36_S_v2,2,36,36,1296,119,6,6848,4791,4791,H,H,,,cp-sat,0,300.0,OPTIMAL,4791,69.96,0.0,10,65,574910,,248.978,,36.8561,41.19,248.978,158760,1434,7882,,2,1,OK,
+grille_36x36_W_v2,2,36,36,1296,119,6,20967,14676,14676,H,H,,,cp-sat,0,300.0,OPTIMAL,14676,70.0,0.0,7,47,1761113,,198.766,,35.2443,38.13,156.186,156863,576,5896,,2,1,OK,

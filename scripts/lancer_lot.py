@@ -121,7 +121,7 @@ def lire_config(texte):
 
 def un_lancement(tache):
     """Exécuté dans un processus fils. Renvoie la ligne du CSV."""
-    inst, par, desc, config, solveur, graine, temps, dossier_brut = tache
+    inst, par, desc, config, solveur, graine, temps, dossier_brut, fils = tache
     modele, k_chemins, opts = lire_config(config)
     ligne = dict(desc, config=config, modele=modele, options=" ".join(opts),
                  k_chemins=k_chemins if modele.startswith(("B", "LNS")) else "",
@@ -134,12 +134,14 @@ def un_lancement(tache):
                                options=opts)
         elif modele == "H":
             from resoudre import resoudre_hybride
-            res = resoudre_hybride(inst, par, solveur, temps, options=opts, graine=graine)
+            res = resoudre_hybride(inst, par, solveur, temps, options=opts, graine=graine,
+                                   fils=fils)
         elif modele == "AL":
-            res = resoudre_lexico(inst, par, solveur, temps, options=opts, graine=graine)
+            res = resoudre_lexico(inst, par, solveur, temps, options=opts, graine=graine,
+                                  fils=fils)
         else:
             res = resoudre(modele, inst, par, solveur, temps, k_chemins, options=list(opts),
-                           graine=graine)
+                           graine=graine, fils=fils)
     except Exception as e:  # noqa: BLE001 — une erreur ne doit pas arrêter le lot
         res = {"statut": "ERREUR", "erreur": repr(e)[:300], "temps_s": ""}
     controle = "—"
@@ -197,6 +199,9 @@ def main(argv=None):
     ap.add_argument("--csv", required=True)
     ap.add_argument("--brut", default=os.path.join(RACINE, "results", "raw"),
                     help="dossier des solutions JSON ('' pour ne pas les garder)")
+    ap.add_argument("--fils", type=int, default=1,
+                    help="fils par lancement pour les modèles MiniZinc (défaut 1 ; la LNS reste à 1). "
+                         "Le CSV ne garde pas cette valeur : utiliser un fichier à part")
     ap.add_argument("--refaire", action="store_true", help="ignorer les lignes déjà présentes")
     a = ap.parse_args(argv)
 
@@ -219,7 +224,7 @@ def main(argv=None):
         cle = (desc["instance"], config, sol, str(graine), str(a.temps))
         if cle in faits:
             continue
-        taches.append((inst, par, desc, config, solveur, int(graine), a.temps, a.brut))
+        taches.append((inst, par, desc, config, solveur, int(graine), a.temps, a.brut, a.fils))
 
     print(f"{len(taches)} lancements ({len(paires)} instances), {a.processus} en parallèle, "
           f"{a.temps:g} s chacun -> {a.csv}", file=sys.stderr, flush=True)
