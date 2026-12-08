@@ -1,0 +1,3 @@
+% Paramètres provisoires (scripts/generer_instance.py)
+safety_margin = 4;   % minutes
+arc_capacity = 1125;   % = ceil(population / 40)

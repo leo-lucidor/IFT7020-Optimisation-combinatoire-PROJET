@@ -1,0 +1,45 @@
+% =====================================================================
+% scenario.dzn -- donnees d'entree du generateur de grille (grid_model.mzn)
+% Usage : minizinc grid_model.mzn scenario.dzn > instance.dzn
+% Un parametre assigne ici NE PEUT PAS etre re-assigne par -D (erreur "multiple
+% assignment"). La resolution k est donc volontairement absente de ce fichier :
+% elle se passe avec -D "k=3;" ou via un second .dzn (res_k3.dzn).
+% =====================================================================
+
+% ---------- Scenario de feu (physique, independant de la grille) ----------
+wind = NW;          % direction d'ou vient le vent : NW W SW S SE E NE N
+speed_idx = 4;      % 1..4 -> SPEED[speed_idx] chaines/h
+SPEED = [4, 12, 24, 36];
+EVAC  = [82, 86, 90, 94];   % % de residents qui evacuent
+
+T = 4;              % nombre de periodes simulees
+PERIOD_HOURS = 6;   % duree d'une periode (heures)
+
+% ---------- Territoire : raster de base (fixe, independant de k) ----------
+B = 72;             % raster de B x B blocs
+BLOCK_CHAINS = 24;  % cote d'un bloc (chaines)  -> territoire = B*BLOCK_CHAINS chaines
+
+% Ignition : rectangle de BLOCS (bornes incluses), pas de cellules
+ign_row_lo = 36;  ign_row_hi = 37;
+ign_col_lo = 36;  ign_col_hi = 37;
+
+% Distribution de population (en blocs)
+UR = 32;            % ligne du centre urbain
+UC = 60;            % colonne du centre urbain
+PEAK = 600;         % population max d'un bloc au centre
+SLOPE = 25;         % decroissance par bloc de distance (Manhattan)
+
+% blocs par côté de cellule (grille fine ou grossière) : NE PAS l'assigner ici,
+% le passer avec -D "k=9;" (sinon « multiple assignment »)
+
+% ---------- Abris ----------
+NS = 5;             % nombre d'abris
+CAP_PCT = 70;       % capacite totale = CAP_PCT % de at_risk
+R_COVER_BLOCKS = 18;% rayon de couverture (Manhattan, en blocs) = 2 cellules a k=9
+
+ALERT_DELAY = 5;
+% Evacuation (valeurs provisoires, à valider en équipe) :
+% travel_time_step est calculé = temps pour traverser une cellule à EVAC_SPEED_KMH,
+% donc il suit k (k=9 : 27 min, k=3 : 9 min, k=1 : 3 min à 10 km/h).
+EVAC_SPEED_KMH = 10;   % vitesse d'évacuation en trafic congestionné (km/h)
+EVAC_HORIZON_H = 12;   % horizon d'évacuation (h), distinct de la simulation du feu (T * PERIOD_HOURS)
