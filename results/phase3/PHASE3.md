@@ -4,6 +4,8 @@
 
 Conditions : temps limite de 120 s, un fil par lancement, 3 lancements en parallèle (conteneur de 4 cœurs, 15 Go), 3 graines pour CP-SAT et la LNS. Les 357 solutions trouvées passent toutes le vérificateur indépendant. Les 15 lancements sans solution sont des cas de A en 18×18 et 24×24.
 
+> **Mise à jour (8 déc., soir).** La méthode hybride H (section 6) prouve l'optimum sur les 33 instances de la campagne, 24×24 compris, en 32 à 94 s. Les sections 1 à 5 décrivent les méthodes de la phase 2 seules.
+
 ## 1. Quelle méthode gagne, et quand
 
 | Taille | Gagnant | Pourquoi |
@@ -62,10 +64,53 @@ Moyenne sur les 3 vents (`analyse_t120/resolution.png`) :
 - La population menacée change avec la résolution : une cellule est touchée dès son premier bloc. On compare donc des pourcentages, pas des nombres bruts.
 - Les paramètres du générateur (10 km/h, horizon de 12 h, capacité d'arc = population / 40) sont ceux de Léo, encore à valider par l'équipe.
 
+## 6. Méthode hybride H (amélioration)
+
+**Idée.** AL commence par un flot maximal sur tout l'horizon (K = 59 pas en 18×18, 79 en 24×24), alors que le makespan optimal ne dépasse jamais 9 pas. C'est ce premier appel qui épuise le temps. H utilise le plan de B pour ne jamais résoudre A sur tout l'horizon :
+1. LNS sur B pendant 25 % du temps (au plus 30 s) : S_B sauvés, makespan mk_B ;
+2. borne supérieure U des sauvés, calculée par le vérificateur (capacités des abris et accessibilité, sans les capacités d'arcs) ;
+3. si S_B < U : flot maximal de A avec un horizon d'abri réduit, `mk_max` = mk_B, mk_B + 1, mk_B + 3, … jusqu'à atteindre U. Atteindre U prouve le premier critère ;
+4. dichotomie sur `mk_max` (`objectif=2`, `sauves_min` = S*) pour le plus petit makespan.
+
+Chaque appel porte sur un réseau de quelques pas seulement, donc il est rapide. Le résultat est OPTIMAL quand U est atteint et que la dichotomie va jusqu'au bout. Code : `resoudre.resoudre_hybride`, configuration `H` de `lancer_lot.py`.
+
+**Résultats** (HiGHS, 120 s, un fil, `hybride_t120.csv`) : **33 optimums prouvés sur 33**, toutes validées par le vérificateur.
+
+| Taille | Temps de H (min–max) | Avant H |
+|---|---|---|
+| 8×8 | 32–33 s | AL prouve aussi l'optimum (médiane 4 s) |
+| 12×12 et variantes | 34–46 s | Déjà prouvé presque partout, sauf `densite_faible` S (293 min → **131 min**) et `capacite_100` W |
+| 18×18 | 51–67 s | 1 optimum prouvé sur 6. Makespan ramené de 713 à **77 min** (S v2), de 353 à 77 min (W v2), de 125 à 77 min (W v3) |
+| 24×24 | 66–94 s | Aucune preuve. Makespan de B / CP-SAT amélioré de 10 à 40 % (ex. 86 → **50 min** en NW v3) |
+
+La LNS fixe occupe 30 s sur ces temps : le reste (les appels à A) prend de 2 s (8×8) à 60 s (24×24).
+
+**Conséquences pour les sections précédentes.**
+- Le compromis « sauvés contre makespan » de la section 1 (A sauve un peu plus, mais finit en fin d'horizon) disparaît : H donne à la fois le maximum de sauvés et le plus petit makespan.
+- L'effet de la résolution (section 2) devient net, car toutes les valeurs sont maintenant des optimums : makespan optimal moyen de 203, 119, 77 et 65 min (8×8 à 24×24) pour la vitesse 2, et de 185, 113, 73 et 59 min pour la vitesse 3. La surestimation des grilles grossières est confirmée, sans bruit dû aux solveurs.
+- La perte de B sur `abris_5` (4 %) est une limite des chemins candidats, pas de l'instance : H trouve l'optimum en 36 s.
+
+**Plus loin : 36×36** (k = 2, vitesse 2, K = 119 pas, environ 160 000 variables pour A sur tout l'horizon ; `grand_t120.csv`).
+
+| Instance | H / HiGHS | H / CP-SAT | B / CP-SAT | LNS |
+|---|---|---|---|---|
+| NW v2 | 4308 = U, 53 min | 4308 = U, **41 min** | 4308, 53 min | 4308, 53 min |
+| S v2 | **4791 = U**, 77 min | 4791 = U, 77 min | 4696 (−2 %), 71 min | 4696, 77 min |
+| W v2 | **14676 = U**, 59 min | 14676 = U, 59 min | 14675, 59 min | 14669, 59 min |
+
+H atteint la borne des sauvés sur les 3 instances (premier critère prouvé), mais n'a pas le temps de prouver le makespan en 120 s : chaque appel à A recompile un modèle plus gros. B avec HiGHS ne trouve rien.
+
+**Limites de H.** La preuve dépend de la borne U : si les capacités d'arcs empêchent de l'atteindre, le galop monte jusqu'à K et H retombe sur AL (cela n'arrive sur aucune de nos instances). La part de la LNS (30 s) pourrait être réduite sur les petites grilles.
+
 ## Relancer
 
 ```bash
 bash results/phase3/lancer_campagne.sh 120 3
 python scripts/analyser_phase3.py results/phase3/campagne_t120.csv \
     --remplacer results/phase3/campagne_t120_A_chuffed_seul.csv -o results/phase3/analyse_t120
+# méthode hybride H (section 6)
+python scripts/lancer_lot.py --instances "results/phase3/instances/base/*.dzn,results/phase3/instances/variantes/*.dzn" \
+    --configs H --solveurs highs --temps 120 -j 3 --csv results/phase3/hybride_t120.csv --brut results/raw/phase3
+python scripts/lancer_lot.py --instances "results/phase3/instances/grand/*.dzn" \
+    --configs H,LNS,B --solveurs highs,cp-sat --temps 120 -j 3 --csv results/phase3/grand_t120.csv --brut results/raw/phase3
 ```

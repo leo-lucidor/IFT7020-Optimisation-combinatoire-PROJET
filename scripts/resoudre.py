@@ -208,9 +208,101 @@ def resoudre_lexico(instance, parametres, solveur="cp-sat", temps=60, options=()
     return meilleur
 
 
+def resoudre_hybride(instance, parametres, solveur="highs", temps=60, options=(), libre=None,
+                     fils=1, graine=None, part_lns=0.25, max_lns=30.0):
+    """Méthode hybride « H » : la LNS sur B fournit un makespan qui borne les appels à A.
+
+    AL commence par un flot maximal sur tout l'horizon (K pas), trop lent dès 18×18. Or le
+    makespan optimal est en général bien plus petit que K. H procède ainsi :
+    1. LNS sur la formulation B (scripts/lns_B.py) pendant min(max_lns, part_lns × temps) :
+       plan réalisable rapide (S_B sauvés, makespan mk_B) ;
+    2. U = borne supérieure des sauvés (vérificateur : capacités des abris et
+       accessibilité, capacités d'arcs ignorées) ;
+    3. si S_B < U : flot maximal de A avec un horizon d'abri réduit, mk_max = T pour
+       T = mk_B, mk_B + 1, mk_B + 3, ... (galop) jusqu'à atteindre U ; S* = U est alors
+       prouvé. Si l'on arrive à K sans atteindre U, S* = flot maximal sur tout l'horizon ;
+    4. dichotomie sur le makespan : plus petit T tel que A (objectif=2, mk_max=T,
+       sauves_min=S*) soit réalisable.
+    Chaque appel avec un mk_max petit porte sur un réseau réduit, donc rapide.
+    On renvoie la meilleure solution au sens lexicographique (sauvés, puis makespan) parmi
+    celles trouvées, B compris. OPTIMAL si S* est prouvé et si la dichotomie a été menée à
+    terme (chaque test a abouti : solution ou insatisfiabilité).
+    """
+    from lns_B import resoudre_lns
+    from verificateur import Instance, lire_dzn
+    debut = time.perf_counter()
+    reste = lambda: temps - (time.perf_counter() - debut)  # noqa: E731
+    base = list(options)
+    I = Instance(lire_dzn(instance, parametres))
+    U, K = I.borne_sauves(), I.K
+    rb = resoudre_lns(instance, parametres, temps=min(max_lns, part_lns * temps),
+                      graine=graine or 0)
+    candidats = []
+    if "sauves" in rb:
+        candidats.append((rb["sauves"], -rb["makespan_pas"], time.perf_counter() - debut, rb))
+    appels = 0
+    termine = True     # tous les appels ont abouti (solution prouvée ou insatisfiabilité)
+    S = hi = None
+    lo = 0
+
+    def appel(opts):
+        nonlocal appels
+        appels += 1
+        r = resoudre("A", instance, parametres, solveur, max(reste(), 1), options=base + opts,
+                     libre=libre, fils=fils, graine=graine)
+        if "sauves" in r:
+            candidats.append((r["sauves"], -r["makespan_pas"], time.perf_counter() - debut, r))
+        return r
+
+    # Étape 3 : S* (nombre maximal de sauvés)
+    if "sauves" in rb and rb["sauves"] >= U:
+        S, hi = U, rb["makespan_pas"]
+    else:
+        T, pas = (rb["makespan_pas"] if "sauves" in rb else 0), 1
+        while reste() > 1:
+            T = min(T, K)
+            r = appel(["objectif=1", f"mk_max={T}"])
+            if r["statut"] != "OPTIMAL":
+                termine = False
+                break
+            if r["sauves"] >= U or T >= K:
+                S, hi = r["sauves"], r["makespan_pas"]
+                break
+            lo, T, pas = T + 1, T + pas, pas * 2   # moins de U sauvés avec ce mk_max : T* > T
+
+    # Étape 4 : plus petit makespan qui sauve S*
+    if S is not None:
+        while lo < hi and reste() > 1:
+            T = (lo + hi) // 2
+            r = appel(["objectif=2", f"mk_max={T}", f"sauves_min={S}"])
+            if "sauves" in r and r["sauves"] >= S:
+                hi = min(hi, r["makespan_pas"])
+            elif r["statut"] == "INSATISFAISABLE":
+                lo = T + 1
+            else:
+                termine = False
+                break
+    prouve = S is not None and termine and lo >= hi
+    if not candidats:
+        return {"modele": "H", "statut": "INCONNU", "temps_s": round(time.perf_counter() - debut, 3),
+                "instance": os.path.basename(instance), "appels": appels}
+    s, mk, t_sol, meilleur = max(candidats, key=lambda c: (c[0], c[1]))
+    meilleur = dict(meilleur)
+    origine = "B (LNS)" if meilleur.get("modele") == "LNS" else "A"
+    meilleur.pop("historique", None)
+    meilleur.pop("options", None)
+    meilleur.update(modele="H", statut="OPTIMAL" if prouve else "SATISFAIT",
+                    temps_s=round(time.perf_counter() - debut, 3),
+                    instance=os.path.basename(instance), appels=appels,
+                    temps_derniere_sol_s=round(t_sol, 3), origine=origine,
+                    makespan_B=rb.get("makespan_pas"), sauves_B=rb.get("sauves"), borne=U,
+                    borne_objectif=None)
+    return meilleur
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("modele", choices=sorted(MODELES) + ["AL"],
+    p.add_argument("modele", choices=sorted(MODELES) + ["AL", "H"],
                    help="A, B (v2), A1, B1 (v1) ou AL (A en deux phases lexicographiques)")
     p.add_argument("instance")
     p.add_argument("parametres")
@@ -225,7 +317,10 @@ def main(argv=None):
     p.add_argument("-p", "--fils", type=int, default=1, help="fils du solveur (défaut 1)")
     args = p.parse_args(argv)
     libre = None if args.libre is None else args.libre == "oui"
-    if args.modele == "AL":
+    if args.modele == "H":
+        res = resoudre_hybride(args.instance, args.parametres, args.solveur, args.temps,
+                               args.options, libre, args.fils)
+    elif args.modele == "AL":
         res = resoudre_lexico(args.instance, args.parametres, args.solveur, args.temps,
                               args.options, libre, args.fils)
     else:

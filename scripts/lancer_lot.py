@@ -23,6 +23,9 @@ Configurations :
     A1, B1    versions de la phase 1, pour mesurer les améliorations de l'étape 13
     AL        formulation A résolue en deux phases lexicographiques (max sauvés, puis
               recherche dichotomique du makespan), voir resoudre.resoudre_lexico
+    H         hybride : LNS sur B (25 % du temps, au plus 30 s), puis appels à A avec un
+              horizon d'abri réduit à partir du makespan de B et de la borne des sauvés
+              (resoudre.resoudre_hybride)
     LNS       recherche à grand voisinage OR-Tools sur la formulation B (scripts/lns_B.py) ;
               le solveur est ignoré (CP-SAT via l'API Python)
     X+opt=v   options passées par -D au modèle (ex. A+recherche=0+anti_echange=false)
@@ -129,6 +132,9 @@ def un_lancement(tache):
             from lns_B import resoudre_lns
             res = resoudre_lns(inst, par, temps=temps, k_chemins=k_chemins, graine=graine,
                                options=opts)
+        elif modele == "H":
+            from resoudre import resoudre_hybride
+            res = resoudre_hybride(inst, par, solveur, temps, options=opts, graine=graine)
         elif modele == "AL":
             res = resoudre_lexico(inst, par, solveur, temps, options=opts, graine=graine)
         else:
