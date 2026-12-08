@@ -110,17 +110,22 @@ def tableau_resolution(d):
         best = g[g["atteint"]]
         r = g.iloc[0]
         rapide = best.sort_values("temps_meilleure").iloc[0]
+        b = g[g["methode"].eq("B / cp-sat")]
         lignes.append({"vitesse": r["vitesse"], "k": r["k"], "n": r["n"], "vent": r["vent"],
                        "pop": r["population"], "évacués (%)": 100 * r["best_sauves"] / r["population"],
                        "makespan (min)": r["best_mk"] * r["pas_min"],
                        "méthode la plus rapide": rapide["methode"],
                        "temps (s)": rapide["temps_meilleure"],
-                       "optimum prouvé": "oui" if g["statut"].eq("OPTIMAL").any() else "non"})
+                       "optimum prouvé": "oui" if g["statut"].eq("OPTIMAL").any() else "non",
+                       "B cp-sat : évacués (%)": b["pct_evac"].median(),
+                       "B cp-sat : makespan (min)": b["makespan_min"].median()})
     t = pd.DataFrame(lignes)
     agg = t.groupby(["vitesse", "k", "n"]).agg(**{
         "évacués (%) moy.": ("évacués (%)", "mean"),
         "makespan (min) moy.": ("makespan (min)", "mean"),
         "temps (s) méd.": ("temps (s)", "median"),
+        "B cp-sat : évacués (%) moy.": ("B cp-sat : évacués (%)", "mean"),
+        "B cp-sat : makespan (min) moy.": ("B cp-sat : makespan (min)", "mean"),
         "instances avec optimum prouvé": ("optimum prouvé", lambda s: f"{(s == 'oui').sum()}/{len(s)}"),
     }).reset_index()
     agg["grille"] = agg["n"].astype(str) + "×" + agg["n"].astype(str) + agg.apply(
@@ -191,14 +196,17 @@ def figures(d, res, sortie):
         g = g.groupby(["k", "n"]).mean(numeric_only=True).reset_index().sort_values("k", ascending=False)
         for ax, col, lab in [(axes[0], "évacués (%)", "évacués (%)"),
                              (axes[1], "makespan (min)", "makespan (min)")]:
-            ax.plot(g["n"], g[col], marker="o", label=f"vitesse {v} ({SPEED[v]} ch/h)")
+            l, = ax.plot(g["n"], g[col], marker="o", label=f"vitesse {v} ({SPEED[v]} ch/h), meilleure solution")
+            bcol = "B cp-sat : " + col
+            ax.plot(g["n"], g[bcol], ls="--", marker="x", color=l.get_color(),
+                    label=f"vitesse {v}, B / CP-SAT")
             z = g[g["k"].eq(k_zhou(v))]
             ax.scatter(z["n"], z[col], s=160, facecolors="none", edgecolors="k", zorder=3)
             ax.set_xlabel("grille (n × n)")
             ax.set_ylabel(lab)
             ax.grid(alpha=.3)
     axes[0].legend(fontsize=8)
-    fig.suptitle("Effet de la résolution (meilleure solution, moyenne des 3 vents ; cercle = grille de Zhou)",
+    fig.suptitle("Effet de la résolution (meilleure solution, moyenne des 3 vents ; tirets = B / CP-SAT ; cercle = grille de Zhou)",
                  fontsize=9)
     fig.tight_layout()
     fig.savefig(os.path.join(sortie, "resolution.png"), dpi=150)
