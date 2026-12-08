@@ -62,7 +62,7 @@ Moyenne sur les 3 vents (`analyse_t120/resolution.png`) :
 - Dans le plan principal, les abris sont toujours dimensionnés à 70 % : le premier critère y est donc toujours la capacité des abris. La variante `capacite_100` montre que les conclusions changent quand ce n'est plus le cas.
 - A n'a pas été lancé en 24×24. A avec Chuffed manque de mémoire dès le 18×18 (15 Go).
 - La population menacée change avec la résolution : une cellule est touchée dès son premier bloc. On compare donc des pourcentages, pas des nombres bruts.
-- Les paramètres du générateur (10 km/h, horizon de 12 h, capacité d'arc = population / 40) sont ceux de Léo, encore à valider par l'équipe.
+- Les paramètres du générateur (10 km/h, horizon de 12 h, capacité d'arc = population / 40) sont ceux de Léo, validés le 8 déc.
 
 ## 6. Méthode hybride H (amélioration)
 

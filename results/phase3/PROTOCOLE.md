@@ -1,6 +1,6 @@
 # Phase 3 – Protocole expérimental (étape 17)
 
-Proposé le 8 déc. 2026. Les choix marqués **[à valider]** sont ceux que l'équipe doit confirmer. La campagne tourne déjà avec les valeurs recommandées : si un choix change, on relance seulement la partie concernée, car `lancer_lot.py` reprend là où il s'est arrêté.
+Proposé et validé le 8 déc. 2026. Les choix marqués **[validé]** étaient à confirmer ; ils ont tous été retenus tels que proposés. `lancer_lot.py` reprend là où il s'est arrêté si l'on doit relancer une partie.
 
 ## Question à laquelle la campagne répond
 
@@ -26,7 +26,7 @@ Toutes les instances sont générées par `models/grid/model.mzn` (raster 72×72
 | `abris_5` | 3 → 5 abris (même capacité totale) | Nombre d'abris |
 | `capacite_100` | Abris à 100 % de la population menacée au lieu de 70 % | Le 1er critère n'est plus limité par les abris : la difficulté passe des abris aux routes |
 
-Paramètres fixes, ceux du générateur de Léo **[à valider]** :
+Paramètres fixes, ceux du générateur de Léo **[validé]** :
 - `alert_delay` = 5 min ;
 - vitesse d'évacuation 10 km/h (`travel_time_step` vaut 27, 18, 12 et 9 min selon k) ;
 - horizon d'évacuation 12 h ;
@@ -40,8 +40,8 @@ La grille 36×36 est exclue : seule B y passe, et elle était déjà mesurée en
 | Méthode | Solveur | Graines | Instances |
 |---|---|---|---|
 | A (flot étendu) | Chuffed (annotations) | 1 | jusqu'à 18×18 |
-| A sans contrainte redondante ni anti-échange **[à valider]** | CP-SAT (recherche libre) | 3 | jusqu'à 18×18 |
-| AL (A en deux phases) | HiGHS **[à valider]** | 1 (déterministe) | toutes |
+| A sans contrainte redondante ni anti-échange **[validé]** | CP-SAT (recherche libre) | 3 | jusqu'à 18×18 |
+| AL (A en deux phases) | HiGHS **[validé]** | 1 (déterministe) | toutes |
 | B (affectation, k = 5 chemins) | Chuffed | 1 | toutes |
 | B | CP-SAT | 3 | toutes |
 | LNS sur B | CP-SAT (API OR-Tools) | 3 | toutes |
@@ -51,8 +51,8 @@ La grille 36×36 est exclue : seule B y passe, et elle était déjà mesurée en
 
 ## 3. Conditions de mesure
 
-- **Temps limite** **[à valider]** : 120 s par lancement (environ 4 h de campagne), ou 300 s comme le prévoyait le plan (environ 10 h).
-- **Un fil par lancement**, 3 lancements en parallèle sur 4 cœurs **[à valider]**. Cela compare les solveurs à ressources égales. CP-SAT est fait pour plusieurs fils, et cette limite sera signalée dans le rapport.
+- **Temps limite** **[validé]** : 120 s par lancement (environ 4 h de campagne). Le plan prévoyait 300 s ; la méthode hybride H a en plus été lancée à 300 s sur les grilles 36×36 (PHASE3.md, section 6).
+- **Un fil par lancement**, 3 lancements en parallèle sur 4 cœurs **[validé]**. Cela compare les solveurs à ressources égales. CP-SAT est fait pour plusieurs fils, et cette limite sera signalée dans le rapport.
 - **Graines** : 3 pour CP-SAT et la LNS (`-r` du solveur), 1 pour Chuffed et HiGHS. Le rapport donnera la médiane et l'écart entre les graines.
 - Chaque solution est contrôlée par `scripts/verificateur.py`.
 
