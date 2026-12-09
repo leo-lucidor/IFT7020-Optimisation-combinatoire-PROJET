@@ -224,6 +224,8 @@ def resoudre_hybride(instance, parametres, solveur="highs", temps=60, options=()
     4. dichotomie sur le makespan : plus petit T tel que A (objectif=2, mk_max=T,
        sauves_min=S*) soit réalisable.
     Chaque appel avec un mk_max petit porte sur un réseau réduit, donc rapide.
+    Options propres à H, passées comme les autres (« H+amorce=chuffed+lns_max=10 ») :
+    amorce=chuffed remplace la LNS par B / Chuffed ; lns_max fixe le temps de l'amorce.
     On renvoie la meilleure solution au sens lexicographique (sauvés, puis makespan) parmi
     celles trouvées, B compris. OPTIMAL si S* est prouvé et si la dichotomie a été menée à
     terme (chaque test a abouti : solution ou insatisfiabilité).
@@ -232,11 +234,25 @@ def resoudre_hybride(instance, parametres, solveur="highs", temps=60, options=()
     from verificateur import Instance, lire_dzn
     debut = time.perf_counter()
     reste = lambda: temps - (time.perf_counter() - debut)  # noqa: E731
-    base = list(options)
+    # Options propres à H (les autres vont à A) : amorce=lns|chuffed, lns_max=<s>
+    amorce = "lns"
+    base = []
+    for o in options:
+        cle, _, val = o.partition("=")
+        if cle == "amorce":
+            amorce = val
+        elif cle == "lns_max":
+            max_lns = float(val)
+        else:
+            base.append(o)
     I = Instance(lire_dzn(instance, parametres))
     U, K = I.borne_sauves(), I.K
-    rb = resoudre_lns(instance, parametres, temps=min(max_lns, part_lns * temps),
-                      graine=graine or 0)
+    t_amorce = min(max_lns, part_lns * temps)
+    if amorce == "chuffed":  # B avec Chuffed : bon plan en quelques secondes (phase 3)
+        rb = resoudre("B", instance, parametres, "chuffed", t_amorce, graine=graine)
+        rb["modele"] = "B"
+    else:
+        rb = resoudre_lns(instance, parametres, temps=t_amorce, graine=graine or 0)
     candidats = []
     if "sauves" in rb:
         candidats.append((rb["sauves"], -rb["makespan_pas"], time.perf_counter() - debut, rb))
@@ -288,7 +304,7 @@ def resoudre_hybride(instance, parametres, solveur="highs", temps=60, options=()
                 "instance": os.path.basename(instance), "appels": appels}
     s, mk, t_sol, meilleur = max(candidats, key=lambda c: (c[0], c[1]))
     meilleur = dict(meilleur)
-    origine = "B (LNS)" if meilleur.get("modele") == "LNS" else "A"
+    origine = {"LNS": "B (LNS)", "B": "B (Chuffed)"}.get(meilleur.get("modele"), "A")
     meilleur.pop("historique", None)
     meilleur.pop("options", None)
     meilleur.update(modele="H", statut="OPTIMAL" if prouve else "SATISFAIT",
